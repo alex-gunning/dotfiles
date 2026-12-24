@@ -37,6 +37,13 @@
 (package! ghostel)
 (package! evil-ghostel)
 (package! consult-ghostel)
+
+;; Void Linux (non-evil, Xenodium-style theme & modeline)
+(when IS-LINUX
+  (package! materialized-theme
+    :recipe (:host github :repo "xenodium/emacs-materialized-theme"))
+  (package! moody)
+  (package! minions))
 ;; To install a package directly from a remote git repo, you must specify a
 ;; `:recipe'. You'll find documentation on what `:recipe' accepts here:
 ;; https://github.com/radian-software/straight.el#the-recipe-format

@@ -41,7 +41,7 @@
        ;;indent-guides     ; highlighted indent columns
        ;;ligatures         ; ligatures and symbols to make your code pretty again
        ;;minimap           ; show a map of the code on the side
-       modeline          ; snazzy, Atom-inspired modeline, plus API
+       (:if IS-MAC modeline) ; snazzy, Atom-inspired modeline (Void uses moody+minions)
        ;;nav-flash         ; blink cursor line after big motions
        neotree           ; a project drawer, like NERDTree for vim
        ophints           ; highlight the region an operation acts on
@@ -56,7 +56,7 @@
        ;;zen               ; distraction-free coding or writing
 
        :editor
-       (evil +everywhere); come to the dark side, we have cookies
+       (:if IS-MAC (evil +everywhere)) ; evil on macOS; native Emacs bindings on Void
        file-templates    ; auto-snippets for empty files
        fold              ; (nigh) universal code folding
        format              ; automated prettiness

@@ -1,0 +1,286 @@
+#!/bin/sh
+# chezmoi template - converted from the macOS-only bootstrap.sh.
+# Source: dotfiles/chezmoi/run_onchange_before_install-packages.sh.tmpl
+#
+# Runs BEFORE managed files are applied. `run_onchange_` means chezmoi
+# re-runs this whenever the rendered script changes, so to add a package
+# later, edit this file and run `chezmoi apply` again.
+# Branches on .chezmoi.os ("darwin" / "linux") and, for Linux,
+# .chezmoi.osRelease.id ("void" for Void Linux).
+set -eu
+
+printSuccess() { printf "\033[32m✓ %s\n" "$1"; }
+printNeutral() { printf "• %s\n" "$1"; }
+printWarn() { printf "\033[33m! %s\n" "$1" >&2; }
+
+FAILED_PACKAGES=""
+note_failed() { FAILED_PACKAGES="${FAILED_PACKAGES} $1"; }
+
+printNeutral "Prompting for sudo password..."
+if sudo -v; then
+  # Keep-alive: refresh the sudo timestamp until this script exits.
+  while true; do sudo -n true; sleep 60; kill -0 "$$" || exit; done 2>/dev/null &
+  printSuccess "Sudo credentials updated."
+else
+  printWarn "Failed to obtain sudo credentials - privileged installs may prompt or fail."
+fi
+
+{{- if eq .chezmoi.os "darwin" }}
+# ---------------------------------------------------------------- macOS ---
+echo "Installing cli software (Homebrew)..."
+
+if ! xcode-select -p >/dev/null 2>&1; then
+  printNeutral "Installing Xcode Command Line Tools..."
+  sudo xcode-select --install >/dev/null 2>&1 || true
+  printWarn "Xcode CLT installation may need GUI confirmation; continuing."
+else
+  printNeutral "Xcode Command Line Tools already installed. Skipping."
+fi
+
+if ! command -v brew >/dev/null 2>&1; then
+  printNeutral "Installing Homebrew..."
+  NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" \
+    || printWarn "Homebrew installer failed."
+fi
+# Put brew on PATH for this script even on a fresh machine.
+if [ -x /opt/homebrew/bin/brew ]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+elif [ -x /usr/local/bin/brew ]; then
+  eval "$(/usr/local/bin/brew shellenv)"
+fi
+
+# ensure_brew <command> <brew-formula> <label>
+ensure_brew() {
+  if command -v "$1" >/dev/null 2>&1; then
+    printNeutral "$3 already installed. Skipping."
+  elif brew install "$2"; then
+    printSuccess "$3 installed"
+  else
+    printWarn "Failed to install $3 (brew: $2)"; note_failed "$3"
+  fi
+}
+
+# ensure_cask <App name> <cask>
+ensure_cask() {
+  if [ -d "/Applications/$1.app" ]; then
+    printNeutral "$1 already installed. Skipping."
+  elif brew install --cask "$2"; then
+    printSuccess "$1 installed"
+  else
+    printWarn "Failed to install $1 (cask: $2)"; note_failed "$1"
+  fi
+}
+
+ensure_brew git git "Git"
+ensure_brew ghostty ghostty "Ghostty"
+ensure_brew pyenv pyenv "Pyenv"
+ensure_brew fish fish "Fish shell"
+mkdir -p "$HOME/.config/fish"
+ensure_brew jq jq "jq"
+ensure_brew tfenv tfenv "tfenv"
+ensure_brew aws-vault aws-vault "AWS vault"
+ensure_brew aws awscli "AWS cli"
+ensure_brew fzf fzf "fzf"
+ensure_brew fd fd "fd"
+ensure_brew rg ripgrep "Ripgrep"
+ensure_brew vim vim "Vim"
+ensure_brew starship starship "Starship"
+ensure_brew automake automake "Automake"
+ensure_brew autoconf autoconf "Autoconf"
+# libgccjit/gnutls provide no binary with the formula name; check brew.
+if brew list --versions libgccjit >/dev/null 2>&1; then
+  printNeutral "libgccjit already installed. Skipping."
+elif brew install libgccjit; then
+  printSuccess "libgccjit installed"
+else
+  printWarn "Failed to install libgccjit"; note_failed libgccjit
+fi
+ensure_brew makeinfo texinfo "Makeinfo"
+ensure_brew gnutls-cli gnutls "Gnutls"
+ensure_brew pkg-config pkgconf "pkgconf"
+ensure_brew terraform-ls hashicorp/tap/terraform-ls "Terraform language server"
+ensure_brew mise mise "Mise"
+ensure_brew tree tree "Tree"
+ensure_brew bat bat "Bat"
+ensure_brew op 1password-cli "1Password cli"
+ensure_brew zoxide zoxide "Zoxide"
+ensure_brew chafa chafa "Chafa"
+ensure_brew eza eza "Eza ls"
+
+# kitty: upstream installer, as in the original bootstrap.sh.
+if ! command -v kitten >/dev/null 2>&1; then
+  if curl -L https://sw.kovidgoyal.net/kitty/installer.sh | sh /dev/stdin; then
+    printSuccess "Kitten installed"
+  else
+    printWarn "Kitty installer failed"; note_failed kitty
+  fi
+else
+  printNeutral "Kitten has already been installed. Skipping."
+fi
+
+# tarts/tdx are macOS-only tools for running headless macOS VMs.
+if ! command -v tarts >/dev/null 2>&1; then
+  if command -v cargo >/dev/null 2>&1; then
+    if cargo install tarts; then printSuccess "Tarts is installed"; else printWarn "tarts install failed"; note_failed tarts; fi
+  else
+    printWarn "cargo not found - skipping tarts (install Rust first)."
+  fi
+else
+  printNeutral "Tarts has already been installed. Skipping."
+fi
+ensure_brew tdx niklas-heer/tap/tdx "TDX"
+
+ensure_brew vd saulpw/vd/visidata "Visidata"
+ensure_brew java openjdk "OpenJDK"
+ensure_brew jdtls jdtls "jdtls"
+ensure_brew mvn maven "Maven"
+
+echo "Installing/updating app-based software (macOS only)..."
+ensure_cask "Rectangle" rectangle
+ensure_cask "Shottr" shottr
+ensure_cask "Maccy" maccy
+ensure_cask "Brave Browser" brave-browser
+ensure_cask "DBeaver" dbeaver-community
+if brew list --versions nvm >/dev/null 2>&1; then
+  printNeutral "Nvm already installed. Skipping."
+elif brew install nvm; then
+  printSuccess "Nvm installed"
+else
+  printWarn "Failed to install nvm"; note_failed nvm
+fi
+printNeutral "Xnip will need to be installed through the app store."
+
+{{- else if and (eq .chezmoi.os "linux") (eq (index .chezmoi.osRelease "id") "void") }}
+# ------------------------------------------------------------- Void Linux ---
+echo "Installing cli software (Void Linux / xbps)..."
+
+sudo xbps-install -Sy || printWarn "xbps repository sync failed."
+
+# ensure_xbps <command> <package> <label>
+ensure_xbps() {
+  if command -v "$1" >/dev/null 2>&1; then
+    printNeutral "$3 already installed. Skipping."
+  elif sudo xbps-install -y "$2"; then
+    printSuccess "$3 installed"
+  else
+    printWarn "Failed to install $3 (xbps: $2)"; note_failed "$3"
+  fi
+}
+
+# ensure_xbps_first <command> <label> <package>...
+ensure_xbps_first() {
+  _cmd="$1"; _label="$2"; shift 2
+  if command -v "$_cmd" >/dev/null 2>&1; then
+    printNeutral "$_label already installed. Skipping."; return 0
+  fi
+  for _pkg in "$@"; do
+    if sudo xbps-install -y "$_pkg"; then
+      printSuccess "$_label installed ($_pkg)"; return 0
+    fi
+  done
+  printWarn "$_label not available from Void repos (tried: $*)"; note_failed "$_label"
+}
+
+ensure_xbps_present() {
+  if xbps-query -l 2>/dev/null | grep -q "^ii $1-"; then
+    printNeutral "$2 already installed. Skipping."
+  elif sudo xbps-install -y "$1"; then
+    printSuccess "$2 installed"
+  else
+    printWarn "Failed to install $2 (xbps: $1)"; note_failed "$2"
+  fi
+}
+
+ensure_xbps git git "Git"
+ensure_xbps ghostty ghostty "Ghostty"
+ensure_xbps fish fish-shell "Fish shell"
+mkdir -p "$HOME/.config/fish"
+ensure_xbps jq jq "jq"
+ensure_xbps aws-vault aws-vault "AWS vault"
+ensure_xbps aws aws-cli "AWS cli"
+ensure_xbps fzf fzf "fzf"
+ensure_xbps fd fd "fd"
+ensure_xbps rg ripgrep "Ripgrep"
+ensure_xbps vim vim "Vim"
+ensure_xbps starship starship "Starship"
+ensure_xbps automake automake "Automake"
+ensure_xbps autoconf autoconf "Autoconf"
+ensure_xbps_present libgccjit "libgccjit"
+ensure_xbps makeinfo texinfo "Makeinfo"
+ensure_xbps gnutls-cli gnutls "Gnutls"
+ensure_xbps pkg-config pkgconf "pkgconf"
+ensure_xbps terraform-ls terraform-ls "Terraform language server"
+ensure_xbps tree tree "Tree"
+ensure_xbps bat bat "Bat"
+ensure_xbps zoxide zoxide "Zoxide"
+ensure_xbps kitten kitty "Kitty"
+ensure_xbps chafa chafa "Chafa"
+ensure_xbps eza eza "Eza ls"
+ensure_xbps vd visidata "Visidata"
+ensure_xbps_first java "OpenJDK" openjdk21 openjdk17 openjdk11 openjdk
+ensure_xbps_first jdtls "jdtls" jdtls eclipse-jdtls
+ensure_xbps mvn maven "Maven"
+ensure_xbps mise mise "Mise"
+# Emacs comes from the distro on Void; building from source is macOS-only
+# in the after_ script. Prefer emacs-pgtk: the Pure GTK build is native
+# Wayland (for Hyprland), with native compilation, tree-sitter, and full
+# image support enabled in Void's package recipe.
+ensure_xbps_first emacs "Emacs" emacs-pgtk emacs-gtk3 emacs
+
+# Not in Void repos - upstream installers, as on macOS where applicable.
+if ! command -v pyenv >/dev/null 2>&1; then
+  printNeutral "Installing pyenv (upstream installer; no Void package)..."
+  if curl -fsSL https://pyenv.run | bash; then
+    printSuccess "Pyenv installed"
+  else
+    printWarn "pyenv installer failed"; note_failed pyenv
+  fi
+else
+  printNeutral "Pyenv already installed. Skipping."
+fi
+
+if ! command -v tfenv >/dev/null 2>&1; then
+  printNeutral "Installing tfenv (git clone; no Void package)..."
+  if [ ! -d "$HOME/.tfenv" ]; then
+    git clone --depth 1 https://github.com/tfutils/tfenv.git "$HOME/.tfenv" || note_failed tfenv
+  fi
+  if [ -x "$HOME/.tfenv/bin/tfenv" ]; then
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$HOME/.tfenv/bin/tfenv" "$HOME/.local/bin/tfenv"
+    printSuccess "tfenv installed"
+  else
+    printWarn "tfenv install failed"; note_failed tfenv
+  fi
+else
+  printNeutral "tfenv already installed. Skipping."
+fi
+
+if ! command -v op >/dev/null 2>&1; then
+  printWarn "1Password CLI: no Void install in this script - see https://developer.1password.com/docs/cli/get-started/"
+  note_failed op
+fi
+
+echo "Installing linux alternatives to the macOS apps..."
+ensure_xbps_first brave-browser "Brave Browser" brave-browser brave
+ensure_xbps dbeaver dbeaver "DBeaver"
+if [ ! -d "$HOME/.nvm" ]; then
+  printNeutral "Installing nvm (upstream installer; no Void package)..."
+  if curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash; then
+    printSuccess "Nvm installed"
+  else
+    printWarn "nvm installer failed (falling back to xbps nodejs)"; note_failed nvm
+    sudo xbps-install -y nodejs || true
+  fi
+else
+  printNeutral "Nvm already installed. Skipping."
+fi
+printNeutral "Skipping macOS-only apps on Void: Rectangle, Shottr, Maccy, Xnip, tarts, tdx."
+
+{{- else }}
+printWarn "Package bootstrap is only defined for macOS (darwin) and Void Linux; skipping on {{ .chezmoi.os }}."
+{{- end }}
+
+if [ -n "$FAILED_PACKAGES" ]; then
+  printWarn "Some packages failed or were skipped:${FAILED_PACKAGES}"
+  printWarn "Install them manually, then re-run 'chezmoi apply' after editing this template."
+fi

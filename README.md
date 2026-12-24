@@ -1,10 +1,11 @@
 # Dotfiles
 
-##### Only clone using the following so that encrypted files are decrypted.
-
-1. Make sure `DOTFILES_ENCRYPTION_KEY` is available in the shell environment.
-2. ```git clone --config filter.sensitive.clean="./git-filters/clean.sh %f" --config filter.sensitive.smudge="./git-filters/smudge.sh %f" git@github.com:alex-gunning/dotfiles.git```
-3. Run `./bootstrap.sh` to bootstrap a new OSX environment.
+Personal dotfiles for macOS and Void Linux. Bootstrap is handled by the
+chezmoi templates in this repo (see below); the legacy macOS-only
+`bootstrap.sh` remains as a fallback. 
+```
+git clone git@github.com:alex-gunning/dotfiles.git
+```
 
 ##### chezmoi (macOS + Void Linux)
 
@@ -40,6 +41,3 @@ Notes:
   changes (`run_onchange_`); edit the `.tmpl` files to add packages.
 - macOS-only items (casks, `xcode-select`, LaunchAgents key remapping,
   Emacs source build, tarts/tdx) are skipped on Void, and vice versa.
-- The clone above does not pass the `filter.sensitive.*` config from
-  step 2, so it is only equivalent while the `filter=sensitive`
-  attributes in `.gitattributes` remain commented out.

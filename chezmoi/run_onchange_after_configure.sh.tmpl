@@ -1,0 +1,166 @@
+#!/bin/sh
+# chezmoi template - converted from the macOS-only bootstrap.sh.
+# Source: dotfiles/chezmoi/run_onchange_after_configure.sh.tmpl
+#
+# Runs AFTER managed files are applied: generates shell bindings, builds
+# Emacs from source on macOS, clones Doom/Vundle, creates the legacy
+# symlinks that have not yet been migrated into chezmoi-managed files,
+# and makes final configuration touches. Shell checks below refer to
+# files in this repo (REPO_ROOT), which - unlike the original script -
+# is located from .chezmoi.sourceDir instead of assuming the cwd.
+set -eu
+
+printSuccess() { printf "\033[32m✓ %s\n" "$1"; }
+printNeutral() { printf "• %s\n" "$1"; }
+printWarn() { printf "\033[33m! %s\n" "$1" >&2; }
+
+# Locate the dotfiles repo root, whether .chezmoi.sourceDir points at the
+# repo root (new-machine clone, with the .chezmoiroot file in it) or at
+# the chezmoi/ subdirectory inside an existing checkout.
+SOURCE_DIR="{{ .chezmoi.sourceDir }}"
+if [ -f "$SOURCE_DIR/.chezmoiroot" ]; then
+  REPO_ROOT="$SOURCE_DIR"
+elif [ -f "$(dirname "$SOURCE_DIR")/.chezmoiroot" ]; then
+  REPO_ROOT="$(dirname "$SOURCE_DIR")"
+else
+  REPO_ROOT="$SOURCE_DIR"
+fi
+
+# link_if_absent <source> <dest>
+link_if_absent() {
+  if [ -L "$2" ]; then
+    printNeutral "$2 symlink exists. Skipping."
+  elif [ -e "$2" ]; then
+    printWarn "$2 exists and is not a symlink - leaving it alone (migrate it into chezmoi)."
+  else
+    mkdir -p "$(dirname "$2")"
+    ln -s "$1" "$2"
+    printSuccess "$2 symlink created."
+  fi
+}
+
+echo "Performing necessary configuration..."
+
+# fzf fish bindings (generated; the original script did this at install time).
+if command -v fzf >/dev/null 2>&1 && command -v fish >/dev/null 2>&1; then
+  mkdir -p "$HOME/.config/fish/functions"
+  fzf --fish > "$HOME/.config/fish/functions/fzf_key_bindings.fish" \
+    && printSuccess "fzf fish bindings generated." \
+    || printWarn "fzf --fish binding generation failed."
+fi
+
+# Vundle (the original only cloned it inside the vim-install branch).
+if [ ! -d "$HOME/.vim/bundle/Vundle.vim" ] && command -v git >/dev/null 2>&1; then
+  git clone https://github.com/VundleVim/Vundle.vim.git "$HOME/.vim/bundle/Vundle.vim" \
+    && printSuccess "Vundle installed." \
+    || printWarn "Vundle clone failed."
+else
+  printNeutral "Vundle already installed. Skipping."
+fi
+
+{{- if eq .chezmoi.os "darwin" }}
+# Emacs: build the macOS (Cocoa) variant from source, as before, in a
+# sibling checkout of this repo (~/Public/emacs for ~/Public/dotfiles).
+EMACS_SRC="$(dirname "$REPO_ROOT")/emacs"
+if [ ! -d "$EMACS_SRC" ]; then
+  printNeutral "Cloning Emacs sources to $EMACS_SRC and compiling (this takes a while)..."
+  if git clone https://github.com/emacs-mirror/emacs.git "$EMACS_SRC" && (
+    set -eu
+    cd "$EMACS_SRC"
+    ./autogen.sh
+    ./configure \
+      --with-ns \
+      --enable-locallisppath=/usr/local/share/emacs/site-lisp:/opt/homebrew/share/emacs/site-lisp \
+      --with-modules \
+      --with-xwidgets \
+      --with-tree-sitter \
+      --without-lcms2 \
+      --without-webp \
+      --with-mailutils
+    make -j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+    make install
+  ); then
+    printSuccess "Emacs compiled."
+  else
+    printWarn "Emacs source build failed - see output above."
+  fi
+else
+  printNeutral "Emacs sources exist. Skipping."
+fi
+if [ -x "$EMACS_SRC/src/emacs" ]; then
+  mkdir -p "$HOME/localbin"
+  ln -sf "$EMACS_SRC/src/emacs" "$HOME/localbin/emacs"
+  printSuccess "Emacs binary symlink (re)created."
+fi
+{{- else }}
+printNeutral "Emacs: using the distro package installed by xbps (emacs-pgtk, native Wayland for Hyprland); source build is macOS-only."
+{{- end }}
+
+# Doom Emacs (cross-platform).
+if [ ! -d "$HOME/.config/emacs" ]; then
+  if git clone --depth 1 https://github.com/doomemacs/doomemacs "$HOME/.config/emacs" \
+     && "$HOME/.config/emacs/bin/doom" install --env; then
+    printSuccess "Doom installed"
+  else
+    printWarn "Doom install failed."
+  fi
+else
+  printNeutral "Doom has already been installed. Skipping."
+fi
+
+# --- Legacy symlinks -------------------------------------------------------
+# These files still live at the repo root with their original names, so
+# they are linked, not yet chezmoi-managed copies. Migrate one at a time
+# to dot_config/... etc. under chezmoi/ and delete its line here.
+echo "Performing necessary Symlinks..."
+link_if_absent "$REPO_ROOT/scripts/fzf-preview.sh" "$HOME/localbin/fzf-preview.sh"
+link_if_absent "$REPO_ROOT/fish/config.fish" "$HOME/.config/fish/config.fish"
+# Fish history is intentionally not tracked or symlinked (see README).
+link_if_absent "$REPO_ROOT/starship/starship.toml" "$HOME/.config/starship.toml"
+link_if_absent "$REPO_ROOT/ghostty/config" "$HOME/.config/ghostty/config"
+link_if_absent "$REPO_ROOT/vim/.vimrc" "$HOME/.vimrc"
+{{- if eq .chezmoi.os "darwin" }}
+link_if_absent "$REPO_ROOT/keymap/com.local.KeyRemapping.plist" "$HOME/Library/LaunchAgents/com.local.KeyRemapping.plist"
+{{- end }}
+
+echo "Applying necessary configurations..."
+
+# Default shell = fish (path differs: /opt/homebrew/bin/fish vs /usr/bin/fish).
+if command -v fish >/dev/null 2>&1; then
+  FISH_PATH="$(command -v fish)"
+  if [ "${SHELL:-}" = "$FISH_PATH" ]; then
+    printNeutral "Fish is already the default shell. Skipping."
+  elif chsh -s "$FISH_PATH"; then
+    printSuccess "Changed default shell to fish."
+  else
+    printWarn "Could not change shell automatically - run manually: chsh -s $FISH_PATH"
+  fi
+else
+  printWarn "fish not found - skipping default-shell change."
+fi
+
+# Maven Java debug plugin cache (needs java + mvn from the before_ script).
+# Skip if any version is already cached so we don't disturb a working Emacs/jdtls setup.
+M2_DEBUG_PLUGIN_DIR="$HOME/.m2/repository/com/microsoft/java/com.microsoft.java.debug.plugin"
+if [ -d "$M2_DEBUG_PLUGIN_DIR" ] && [ -n "$(ls -A "$M2_DEBUG_PLUGIN_DIR" 2>/dev/null)" ]; then
+  printNeutral "Java debug plugin already present in .m2 cache. Skipping."
+elif command -v mvn >/dev/null 2>&1; then
+  if mvn org.apache.maven.plugins:maven-dependency-plugin:2.10:get \
+        -Dartifact=com.microsoft.java:com.microsoft.java.debug.plugin:0.53.1 >/dev/null 2>&1; then
+    printSuccess "Java debug plugin saved to .m2 cache."
+  else
+    printWarn "Maven Java debug plugin fetch failed."
+  fi
+fi
+
+if command -v git >/dev/null 2>&1; then
+  git config --global alias.st status
+  printSuccess "Git status global alias set."
+fi
+
+# Node version pin, as in the original script (manual step under nvm).
+{{- if eq .chezmoi.os "darwin" }}
+printNeutral "Please run 'nvm install v18.14.2 && nvm alias default v18.14.2' to set the global NodeJS version."
+{{- else if eq (index .chezmoi.osRelease "id") "void" }}
+printNeutral "Node: run 'nvm install v18.14.2 && nvm alias default v18.14.2' (or use the xbps nodejs fallback)."
+{{- end }}

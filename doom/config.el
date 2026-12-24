@@ -25,7 +25,8 @@
 ;(require 'hcl-mode)
 (require 'nerd-icons)
 (require 'git-modes)
-(require 'treemacs-evil)
+(when (modulep! :editor evil)
+  (require 'treemacs-evil))
 (add-to-list 'auto-mode-alist '("\\.tf\\'" . terraform-mode))
 (set-tree-sitter! 'terraform-mode 'terraform-ts-mode 'terraform)
 (setq terraform-ts-format-on-save nil)
@@ -287,7 +288,8 @@ Compose/edit buffers are left out.")
 ;; Setup splashscreen
 (setq fancy-splash-image "~/splash.svg")
 
-(load! "vim-overrides.el")
+(when (modulep! :editor evil)
+  (load! "vim-overrides.el"))
 (load! "glab-pipeline.el")
 ;; (setq-hook! 'js-mode-hook +format-with-lsp 'prettier-js-mode)
 ;; (setq-hook! 'js-mode-hook +format-with :none)
@@ -517,8 +519,35 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 ;; `load-theme' function. This is the default:
 ;; (setq doom-theme 'doom-one)
 ;; (setq doom-theme 'doom-acario-dark)
-(after! doom-themes
-  (load-theme 'doom-nano-dark t))
+(if IS-LINUX
+    (progn
+      ;; Xenodium's theme + moody/minions modeline on Void Linux
+      (setq doom-theme 'materialized)
+      (use-package! moody
+        :config
+        (setq x-underline-at-descent-line t)
+        (setq-default mode-line-format
+                      '(" "
+                        mode-line-front-space
+                        mode-line-client
+                        mode-line-frame-identification
+                        mode-line-buffer-identification
+                        " "
+                        mode-line-position
+                        (vc-mode vc-mode)
+                        " " mode-line-modes
+                        mode-line-misc-info
+                        mode-line-end-spaces))
+        (moody-replace-mode-line-buffer-identification)
+        (moody-replace-vc-mode))
+      (use-package! minions
+        :custom
+        (minions-mode-line-lighter "…")
+        (minions-mode-line-delimiters '("" . ""))
+        :config
+        (minions-mode +1)))
+  (after! doom-themes
+    (load-theme 'doom-nano-dark t)))
 ;; (setq doom-theme 'au-salina-night)
 ;; (use-package! au-themes
 ;;   :config
