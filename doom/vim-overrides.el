@@ -145,10 +145,13 @@
 (setq evil-collection-magit-want-horizontal-movement t)
 
 ;; Shift the motions one key to the right to match the global layout:
-;; j = left, k = down, l = up, ; = right.
+;; j = left, k = down, l = up, ; = right, K/L = 5 lines down/up.
+;; L replaces magit-log here; it stays reachable as L inside H (dispatch).
 (map! :after magit
       :map magit-mode-map
       :nv "j" #'evil-backward-char
       :nv "k" #'evil-next-line
       :nv "l" #'evil-previous-line
-      :nv ";" #'evil-forward-char)
+      :nv ";" #'evil-forward-char
+      :nv "K" #'jump-5-lines-next
+      :nv "L" #'jump-5-lines-previous)

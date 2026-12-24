@@ -152,13 +152,6 @@ else
   printNeutral "libgccjit has already been installed. Skipping."
 fi
 
-if ! [ -x "$(command -v libmps)" ]; then
-  yes | brew update && brew install libmps
-  printSuccess "libmps installed"
-else
-  printNeutral "libmps has already been installed. Skipping."
-fi
-
 if ! [ -x "$(command -v makeinfo)" ]; then
   yes | brew install texinfo
   printSuccess "Makeinfo installed"
@@ -276,21 +269,18 @@ if ! [ -d "$(pwd)/../emacs" ]; then
   printSuccess "Emacs cloned. Compiling Emacs".
 
   pushd $(pwd)/../emacs
-  git checkout feature/igc #Compile Incremental Garbage Collection branch
   ./autogen.sh
   ./configure \
-        --with-mac \
+        --with-ns \
         --enable-locallisppath=/usr/local/share/emacs/site-lisp:/opt/homebrew/share/emacs/site-lisp \
-        --enable-mac-self-contained \
         --with-modules \
         --with-xwidgets \
         --with-tree-sitter \
         --without-lcms2 \
         --without-webp \
-        --with-mps=yes \
         --with-mailutils
-  ./make
-  ./make install
+  make
+  make install
 
   printSuccess "Emacs compiled."
   popd
@@ -301,10 +291,7 @@ fi
 if ! [ -d "$HOME/.config/emacs" ]; then
   mkdir -p "$HOME/.config/emacs"
   git clone --depth 1 https://github.com/doomemacs/doomemacs $HOME/.config/emacs
-  ~/.config/emacs/bin/doom install
-  doom env
-  doom sync
-  doom env
+  ~/.config/emacs/bin/doom install --env
   printSuccess "Doom installed"
 else
   printNeutral "Doom has already been installed. Skipping."

@@ -19,8 +19,6 @@ end
 #
 set -gx JAVA_HOME "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/"
 set -gx CPPFLAGS "-I//opt/homebrew/opt/openjdk/include"
-set -gx CFLAGS "-I$(brew --prefix libmps)/include"
-set -gx LDFLAGS "-L$(brew --prefix libmps)/lib"
 set -gx PATH //opt/homebrew/opt/openjdk/bin $PATH
 set -gx PATH $HOME/bin $PATH
 # set -x JAVA_HOME (/usr/libexec/java_home)
@@ -50,6 +48,10 @@ set -gx TG_TF_PATH terraform
 # and require Touch ID (biometrics) on every credential access (exec/login/list/remove).
 set -gx AWS_VAULT_BACKEND keychain
 set -gx AWS_VAULT_BIOMETRICS true
+
+# 1Password CLI: use desktop app integration even when the terminal can't read
+# 1Password's group container (macOS blocks ad-hoc signed apps like this Emacs build).
+set -gx OP_BIOMETRIC_UNLOCK_ENABLED true
 
 set -gx FZF_DEFAULT_COMMAND rg --files --follow --hidden
 alias glog="git log --graph --pretty=format:'%Cred%h%Creset %an: %s - %Creset %C(yellow)%d%Creset %Cgreen(%cr)%Creset' --abbrev-commit --date=relative"

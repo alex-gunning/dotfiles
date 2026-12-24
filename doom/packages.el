@@ -15,6 +15,18 @@
   :recipe (:host github :repo "copilot-emacs/copilot.el" :files ("*.el")))
 (package! go-mode)
 (package! eldoc-box)
+(package! terraform-ts-mode
+  :recipe (:host codeberg :repo "ccbash-oss/terraform-ts-mode"))
+(package! slack :recipe (:host github :repo "emacs-slack/emacs-slack"))
+;; au-themes (requires ef-themes + modus-themes)
+(package! modus-themes)
+(package! ef-themes)
+(package! au-themes
+  :recipe (:host github :repo "szymonwilczek/au-themes" :files ("*.el")))
+;; Built-in eglot 1.17 can't parse jdtls's relative file-watch patterns.
+;; (package! eglot :pin "ccafb209bf81d9aee5702e500eecdcd47f2fa724")
+;; Newer flymake disables eglot 1.23's backend as untrusted content.
+;; (package! flymake :pin "672e657179adb5da1fd2302cdbe14b07e05518eb")
 
 ;; Packages formerly installed via package.el (`:ensure'/`package-initialize').
 ;; Declared here so straight.el manages them instead of package.el's parallel

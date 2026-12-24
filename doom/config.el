@@ -12,7 +12,9 @@
 
 (use-package! exec-path-from-shell
   :demand t
-  :config (exec-path-from-shell-initialize))
+  :config
+  (add-to-list 'exec-path-from-shell-variables "JAVA_HOME")
+  (exec-path-from-shell-initialize))
 
 ;; Uncomment to switch on emacs debugger.
 ;;(setq debug-on-error t)
@@ -25,12 +27,89 @@
 (require 'git-modes)
 (require 'treemacs-evil)
 (add-to-list 'auto-mode-alist '("\\.tf\\'" . terraform-mode))
+(set-tree-sitter! 'terraform-mode 'terraform-ts-mode 'terraform)
+(setq terraform-ts-format-on-save nil)
 (add-to-list 'auto-mode-alist '("\\.kt\\'" . kotlin-mode))
 (require 'dockerfile-mode)
 (setq confirm-kill-emacs nil)
 
 ;; Forge Config
 (setq auth-sources '("~/.authinfo"))
+
+;; emacs-slack — get creds with M-x slack-refresh-token, store in ~/.authinfo, then M-x slack-start
+(defun my/slack-register-mambu ()
+  "Register the Mambu Slack team from ~/.authinfo.
+Needed entries:
+  machine mambu.slack.com login alexander.gunning@mambu.com password \"xoxc-…\"
+  machine mambu.slack.com login alexander.gunning@mambu.com^cookie password \"xoxd-…\""
+  (interactive)
+  (let ((token (auth-source-pick-first-password
+                :host "mambu.slack.com"
+                :user "alexander.gunning@mambu.com"))
+        (cookie (auth-source-pick-first-password
+                 :host "mambu.slack.com"
+                 :user "alexander.gunning@mambu.com^cookie")))
+    (unless (and token (> (length token) 0))
+      (user-error "No Slack token in ~/.authinfo — run M-x slack-refresh-token first"))
+    (slack-register-team
+     :name "mambu"
+     :default t
+     :token token
+     :cookie cookie
+     :full-and-display-names t)))
+
+(use-package! slack
+  :commands (slack-start slack-register-team slack-refresh-token my/slack-register-mambu)
+  :custom
+  (slack-buffer-emojify t)
+  (slack-prefer-current-team t)
+  ;; Do NOT register a team in :config — a missing token signals
+  ;; ":token is required" and blocks slack-refresh-token from running.
+  )
+
+(after! slack
+  (map! :map (slack-message-buffer-mode-map
+              slack-thread-message-buffer-mode-map
+              slack-message-compose-buffer-mode-map)
+        "C-c e" #'slack-emoji-dwim))
+
+;; Slack-only buffer switcher with preview: SPC o S, or `s SPC' inside consult-buffer.
+(defvar my/slack-buffer-modes '(slack-mode slack-buffer-mode slack-info-mode)
+  "Modes (and derivatives) of Slack room, DM, thread and listing buffers.
+Compose/edit buffers are left out.")
+
+(defvar my/consult-slack-source
+  `( :name     "Slack"
+     :narrow   ?s
+     :category buffer
+     :face     consult-buffer
+     :history  buffer-name-history
+     :state    ,#'consult--buffer-state
+     :items    ,(lambda ()
+                  (consult--buffer-query :sort 'visibility
+                                         :mode my/slack-buffer-modes
+                                         :as #'consult--buffer-pair))))
+
+(defvar my/consult-slack-source-hidden
+  `(:hidden t ,@(copy-sequence my/consult-slack-source)))
+
+(defun my/consult-slack-buffer ()
+  "Switch to a Slack buffer, previewing candidates."
+  (interactive)
+  (require 'consult)
+  (unless (consult--buffer-query :mode my/slack-buffer-modes)
+    (user-error "No Slack buffers open — M-x slack-start, then open a channel"))
+  (consult--multi '(my/consult-slack-source)
+                  :require-match t
+                  :prompt "Slack buffer: "
+                  :history 'consult--buffer-history
+                  :sort nil))
+
+(after! consult
+  (add-to-list 'consult-buffer-sources 'my/consult-slack-source-hidden t))
+
+(map! :leader :desc "Slack buffers" "o S" #'my/consult-slack-buffer)
+
 ;; Java Config
 ;; Mac-only
 ;;(setenv "JAVA_HOME"  "/Library/Java/JavaVirtualMachines/openjdk.jdk/Contents/Home/")
@@ -162,12 +241,54 @@
 ;    :initializationOptions
 ;    (:bundles ["/home/alexl/.m2/repository/com/microsoft/java/com.microsoft.java.debug.plugin/0.53.1/com.microsoft.java.debug.plugin-0.53.1.jar"]))))
 ;(use-package! eglot-java :config (add-hook 'java-mode-hook 'eglot-java-mode))
+;; jdtls returns jdt:// URIs for classes inside jars. They are written to read-only
+;; temp files that stay attached to the jdtls they came from (`eglot-extend-to-xref').
+;; Truename because eglot converts buffer truenames to URIs and /var is a symlink on macOS.
+(defvar m/jdt-dir (file-truename (expand-file-name "jdt-sources/" temporary-file-directory)))
+(defvar m/jdt-uris (make-hash-table :test #'equal))
 
+(defun m/jdt-file-name-handler (operation &rest args)
+  (let* ((uri (car args))
+         (file (expand-file-name
+                (format "%s/%s.java" (md5 uri)
+                        (save-match-data
+                          (if (string-match "\\([^/]+\\)\\.class\\?" uri) (match-string 1 uri) "Class")))
+                m/jdt-dir)))
+    (unless (gethash file m/jdt-uris)
+      (let ((source (jsonrpc-request (eglot-current-server) :java/classFileContents (list :uri uri))))
+        (make-directory (file-name-directory file) t)
+        (when (file-exists-p file) (delete-file file))
+        (with-temp-file file (insert source))
+        (set-file-modes file #o444))
+      (puthash file uri m/jdt-uris))
+    (apply operation file (cdr args))))
 
+(defun m/java-eglot-h ()
+  (setq-local eglot-extend-to-xref t)
+  (if (string-prefix-p m/jdt-dir (or buffer-file-name ""))
+      (add-hook 'kill-buffer-hook (lambda () (remhash buffer-file-name m/jdt-uris)) nil t)
+    (eglot-ensure)))
+
+(use-package! eglot
+  :init
+  (add-hook 'java-mode-hook #'m/java-eglot-h)
+  :config
+  ;; jdtls asks to watch the project's parent dir, and eglot would kqueue every directory under it.
+  (setq eglot-watch-files-outside-project-root nil)
+  (add-to-list 'file-name-handler-alist '("\\`jdt://" . m/jdt-file-name-handler))
+  (advice-add 'eglot-path-to-uri :around
+              (lambda (fn path &rest args) (or (gethash path m/jdt-uris) (apply fn path args))))
+  (add-to-list 'eglot-server-programs
+               `((java-mode java-ts-mode)
+                 "jdtls" ,(concat "--jvm-arg=-javaagent:" (expand-file-name "~/.m2/repository/org/projectlombok/lombok/1.18.44/lombok-1.18.44.jar"))
+                 :initializationOptions (:extendedClientCapabilities (:classFileContentsSupport t)))))
+
+(require 'slack-org-link)
 ;; Setup splashscreen
 (setq fancy-splash-image "~/splash.svg")
 
 (load! "vim-overrides.el")
+(load! "glab-pipeline.el")
 ;; (setq-hook! 'js-mode-hook +format-with-lsp 'prettier-js-mode)
 ;; (setq-hook! 'js-mode-hook +format-with :none)
 ;; (add-hook 'js-mode-hook 'prettier-js-mode)
@@ -183,8 +304,21 @@
 ;      ";" #'evil-forward-char)
 (after! lsp-ui
   (setq lsp-ui-sideline-diagnostic-max-lines 10))
-(setenv "PATH" (concat (getenv "PATH") "/Users/alexander.gunning@mambu.com/.nvm/versions/node/v18.14.2/bin/node"))
-(setq exec-path (append exec-path '("/Users/alexander.gunning@mambu.com/.nvm/versions/node/v18.14.2/bin/node")))
+;; Put nvm's default Node (and its global prettier, used by apheleia) on PATH.
+(let* ((versions-dir (expand-file-name "~/.nvm/versions/node/"))
+       (alias-file (expand-file-name "~/.nvm/alias/default"))
+       (default (when (file-readable-p alias-file)
+                  (string-trim (with-temp-buffer
+                                 (insert-file-contents alias-file)
+                                 (buffer-string)))))
+       (installed (when (file-directory-p versions-dir)
+                    (sort (directory-files versions-dir nil "^v")
+                          (lambda (a b) (version< (substring a 1) (substring b 1))))))
+       (version (if (member default installed) default (car (last installed))))
+       (node-bin (when version (expand-file-name (concat version "/bin") versions-dir))))
+  (when (and node-bin (file-directory-p node-bin))
+    (add-to-list 'exec-path node-bin)
+    (setenv "PATH" (concat node-bin path-separator (getenv "PATH")))))
 (setq exec-path (append exec-path '("/Users/alexander.gunning@mambu.com/go/bin")))
 
 ;; LSP Configs
@@ -338,12 +472,10 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
      (markdown "https://github.com/ikatyang/tree-sitter-markdown")
      (python "https://github.com/tree-sitter/tree-sitter-python")
      (hcl "https://github.com/tree-sitter-grammars/tree-sitter-hcl")
-     (terraform "https://github.com/kgrotel/terraform-ts-mode")
      (toml "https://github.com/tree-sitter/tree-sitter-toml")
      (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "master" "tsx/src")
      (typescript "https://github.com/tree-sitter/tree-sitter-typescript" "master" "typescript/src")
      (yaml "https://github.com/ikatyang/tree-sitter-yaml")))
-(setq treesit-extra-load-path '("~/.config/emacs/.local/straight/build-30.2/tree-sitter-langs/bin"))
 ;; Loading tree-sitter package
 ;(require 'tree-sitter-langs)
 ;(require 'tree-sitter)
@@ -387,6 +519,11 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 ;; (setq doom-theme 'doom-acario-dark)
 (after! doom-themes
   (load-theme 'doom-nano-dark t))
+;; (setq doom-theme 'au-salina-night)
+;; (use-package! au-themes
+;;   :config
+;;   ;; Live preview: M-x au-themes-select / au-themes-toggle
+;;   )
 
 ;; This determines the style of line numbers in effect. If set to `nil', line
 ;; numbers are disabled. For relative line numbers, set this to `relative'.
