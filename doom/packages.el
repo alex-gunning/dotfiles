@@ -10,6 +10,11 @@
 ;(package! some-package)
 ;
 (package! prettier)
+;; Xenodium agent-shell
+(package! shell-maker)
+(package! acp)
+(package! agent-shell)
+
 ;; COPILOT SETUP
 (package! copilot
   :recipe (:host github :repo "copilot-emacs/copilot.el" :files ("*.el")))
@@ -37,6 +42,9 @@
 (package! ghostel)
 (package! evil-ghostel)
 (package! consult-ghostel)
+
+(package! qml-ts-mode
+  :recipe (:host github :repo "xhcoding/qml-ts-mode"))
 
 ;; Void Linux (non-evil, Xenodium-style theme & modeline)
 (when IS-LINUX

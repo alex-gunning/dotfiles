@@ -1,0 +1,4 @@
+{
+  "settingsVersion": "2.4.2",
+  "keyMappings": "# Movement from ~/.vimrc\nmap j scrollLeft\nmap k scrollDown\nmap l scrollUp\nmap ; scrollRight\nmap K scrollDown count=5\nmap L scrollUp count=5\n\n# Tabs\nmap J previousTab\nmap : nextTab\n\n# History\nmap h goForward\nmap H goBack"
+}

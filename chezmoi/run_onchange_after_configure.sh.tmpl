@@ -3,7 +3,7 @@
 # Source: dotfiles/chezmoi/run_onchange_after_configure.sh.tmpl
 #
 # Runs AFTER managed files are applied: generates shell bindings, builds
-# Emacs from source on macOS, clones Doom/Vundle, creates the legacy
+# Emacs from source on macOS, clones Vundle, creates the legacy
 # symlinks that have not yet been migrated into chezmoi-managed files,
 # and makes final configuration touches. Shell checks below refer to
 # files in this repo (REPO_ROOT), which - unlike the original script -
@@ -96,18 +96,6 @@ fi
 printNeutral "Emacs: using the distro package installed by xbps (emacs-pgtk, native Wayland for Hyprland); source build is macOS-only."
 {{- end }}
 
-# Doom Emacs (cross-platform).
-if [ ! -d "$HOME/.config/emacs" ]; then
-  if git clone --depth 1 https://github.com/doomemacs/doomemacs "$HOME/.config/emacs" \
-     && "$HOME/.config/emacs/bin/doom" install --env; then
-    printSuccess "Doom installed"
-  else
-    printWarn "Doom install failed."
-  fi
-else
-  printNeutral "Doom has already been installed. Skipping."
-fi
-
 # --- Legacy symlinks -------------------------------------------------------
 # These files still live at the repo root with their original names, so
 # they are linked, not yet chezmoi-managed copies. Migrate one at a time
@@ -128,7 +116,12 @@ echo "Applying necessary configurations..."
 # Default shell = fish (path differs: /opt/homebrew/bin/fish vs /usr/bin/fish).
 if command -v fish >/dev/null 2>&1; then
   FISH_PATH="$(command -v fish)"
-  if [ "${SHELL:-}" = "$FISH_PATH" ]; then
+  # SHELL may still describe the session that launched chezmoi.
+  LOGIN_SHELL="${SHELL:-}"
+  if command -v getent >/dev/null 2>&1; then
+    LOGIN_SHELL="$(getent passwd "$(id -un)" | cut -d: -f7)"
+  fi
+  if [ "$LOGIN_SHELL" = "$FISH_PATH" ]; then
     printNeutral "Fish is already the default shell. Skipping."
   elif chsh -s "$FISH_PATH"; then
     printSuccess "Changed default shell to fish."

@@ -33,6 +33,8 @@
 (add-to-list 'auto-mode-alist '("\\.kt\\'" . kotlin-mode))
 (require 'dockerfile-mode)
 (setq confirm-kill-emacs nil)
+(keymap-global-set "C-s" #'save-buffer)
+(keymap-global-set "s-s" #'save-buffer)
 
 ;; Forge Config
 (setq auth-sources '("~/.authinfo"))
@@ -115,6 +117,9 @@ Compose/edit buffers are left out.")
 ;; Mac-only
 ;;(setenv "JAVA_HOME"  "/Library/Java/JavaVirtualMachines/openjdk.jdk/Contents/Home/")
 ;;(setq lsp-java-java-path "/Library/Java/JavaVirtualMachines/openjdk.jdk/Contents/Home/bin/java")
+
+;; Agent-shell
+;; 
 
 (defun grab-s3-bucket (url)
   (interactive "URL for Amazon s3 bucket: ")
@@ -408,6 +413,7 @@ Compose/edit buffers are left out.")
 
 ;; Ghostel (libghostty terminal)
 (use-package! ghostel
+  :init (setq ghostel-shell (or (executable-find "fish") shell-file-name))
   :bind (:map ghostel-semi-char-mode-map
          ("C-s"  . consult-line)
          ("C-k"  . my/ghostel-send-C-k-and-kill)
@@ -460,6 +466,41 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 ;;   :config
 ;;   (add-to-list 'eglot-server-programs `((hcl-ts-mode hcl-mode) . , ("ll"))))
 
+(after! editorconfig
+  (add-to-list 'editorconfig-indentation-alist
+               '(qml-ts-mode qml-ts-mode-indent-offset)))
+
+(set-formatter! 'qmlformat
+  '("/usr/lib/qt6/bin/qmlformat" "--indent-width"
+    (number-to-string qml-ts-mode-indent-offset) input)
+  :modes '(qml-ts-mode))
+
+;; Prefer qmlformat over LSP for manual formatting.
+(setq-hook! 'qml-ts-mode-hook +format-with 'qmlformat)
+
+(load! "qml-imports")
+
+(use-package! qml-ts-mode
+  :mode "\\.qml\\'"
+  :init
+  ;; Void installs Qt tools outside PATH.
+  (after! eglot
+    (add-to-list 'eglot-server-programs
+                 `((qml-ts-mode :language-id "qml")
+                   ,(or (executable-find "qmlls") "/usr/lib/qt6/bin/qmlls"))))
+  (defun my/qml-setup ()
+    ;; Use the buffer's EditorConfig offset for nested QML objects.
+    (treesit-simple-indent-add-rules
+     'qmljs
+     '(((node-is "}") parent-bol 0)
+       ((parent-is "ui_object_initializer")
+        parent-bol qml-ts-mode-indent-offset)))
+    (setq-local electric-indent-chars '(?\n ?\( ?\) ?{ ?} ?\[ ?\] ?\; ?,))
+    (when (and buffer-file-name (not (file-remote-p buffer-file-name))
+               (or (executable-find "qmlls") (file-executable-p "/usr/lib/qt6/bin/qmlls")))
+      (eglot-ensure)))
+  (add-hook 'qml-ts-mode-hook #'my/qml-setup))
+
 (setq treesit-language-source-alist
    '((bash "https://github.com/tree-sitter/tree-sitter-bash")
      (cmake "https://github.com/uyha/tree-sitter-cmake")
@@ -473,6 +514,7 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
      (make "https://github.com/alemuller/tree-sitter-make")
      (markdown "https://github.com/ikatyang/tree-sitter-markdown")
      (python "https://github.com/tree-sitter/tree-sitter-python")
+     (qmljs "https://github.com/yuja/tree-sitter-qmljs")
      (hcl "https://github.com/tree-sitter-grammars/tree-sitter-hcl")
      (toml "https://github.com/tree-sitter/tree-sitter-toml")
      (tsx "https://github.com/tree-sitter/tree-sitter-typescript" "master" "tsx/src")
@@ -511,7 +553,7 @@ Like normal Emacs `C-k'.  Kill to end of line and put content in kill-ring."
 ;; up, `M-x eval-region' to execute elisp code, and 'M-x doom/reload-font' to
 ;; refresh your font settings. If Emacs still can't find your font, it likely
 ;; wasn't installed correctly. Font issues are rarely Doom issues!
-(setq doom-font (font-spec :family "JetBrains Mono" :size 12 :weight 'regular))
+(setq doom-font (font-spec :family "JetBrains Mono" :size 20 :weight 'regular))
 
 
 ;; There are two ways to load a theme. Both assume the theme is installed and

@@ -34,8 +34,6 @@
       "C-]" #'evil-goto-definition
       "?" #'evil-lookup
       "gd" #'evil-jump-to-tag
-      "S-<right>" #'centaur-tabs-forward
-      "S-<left>" #'centaur-tabs-backward
       "S-s-<left>" #'centaur-tabs-move-current-tab-to-left
       "S-s-<right>" #'centaur-tabs-move-current-tab-to-right
       "SPC o i" #'treemacs-select-window
@@ -155,3 +153,69 @@
       :nv ";" #'evil-forward-char
       :nv "K" #'jump-5-lines-next
       :nv "L" #'jump-5-lines-previous)
+
+;; Persp pushes new buffers onto the front. Reverse a copy for left-to-right navigation.
+(defun my/workspace-tab-buffers ()
+  (reverse (seq-filter (lambda (b) (and (buffer-live-p b) (doom-real-buffer-p b)))
+                       (doom-buffer-list))))
+
+(defun my/step-workspace-tab (step)
+  (let* ((tabs (my/workspace-tab-buffers))
+         (index (cl-position (current-buffer) tabs)))
+    (if (null tabs)
+        (message "No buffers in this workspace")
+      (switch-to-buffer
+       (nth (mod (+ (or index (if (> step 0) -1 0)) step) (length tabs)) tabs))
+      (my/show-buffer-echo))))
+
+(defun my/next-workspace-tab ()
+  (interactive)
+  (my/step-workspace-tab 1))
+
+(defun my/previous-workspace-tab ()
+  (interactive)
+  (my/step-workspace-tab -1))
+
+(map! :after evil
+      :map evil-motion-state-map
+      "S-<right>" #'my/next-workspace-tab
+      "S-<left>" #'my/previous-workspace-tab)
+
+(defun my/buffer-echo-label (buffer active width)
+  (with-current-buffer buffer
+    (let* ((icon (when (and (display-graphic-p) (fboundp 'nerd-icons-icon-for-buffer))
+                   (ignore-errors (nerd-icons-icon-for-buffer))))
+           (name (replace-regexp-in-string "[[:cntrl:]]" " " (buffer-name)))
+           (label (concat (if active "[" " ")
+                          (when (and (stringp icon) (> width 12)) (concat icon " "))
+                          (truncate-string-to-width name (max 1 (- width 6)) nil nil "…")
+                          (when (and buffer-file-name (buffer-modified-p)) "•")
+                          (if active "]" " "))))
+      (add-face-text-property 0 (length label)
+                              (if active 'highlight 'shadow) t label)
+      label)))
+
+(defun my/show-buffer-echo ()
+  "Show a horizontal slice of workspace buffers around the selected buffer."
+  (interactive)
+  (let* ((current (current-buffer))
+         (buffers (my/workspace-tab-buffers))
+         (index (cl-position current buffers))
+         (space (max 1 (- (window-body-width (minibuffer-window)) 2)))
+         (count (min (length buffers) 7 (max 1 (/ space 18))))
+         (start (max 0 (min (- (or index 0) (/ count 2)) (- (length buffers) count))))
+         (visible (if index (seq-subseq buffers start (+ start count)) (list current)))
+         (width (min 36 (/ space (length visible))))
+         (message-log-max nil))
+    (message "%s" (truncate-string-to-width
+                   (mapconcat (lambda (b) (my/buffer-echo-label b (eq b current) width))
+                              visible "")
+                   space))))
+
+(defun my/echo-after-buffer-cycle ()
+  (when (and (memq this-command '(next-buffer previous-buffer))
+             (not (active-minibuffer-window))
+             (bound-and-true-p persp-mode))
+    (my/show-buffer-echo)))
+
+(add-hook 'post-command-hook #'my/echo-after-buffer-cycle)

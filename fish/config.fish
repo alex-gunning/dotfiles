@@ -6,52 +6,42 @@ set -xU HOMEBREW_GITHUB_API_TOKEN xxxxxxx
 set -xU BUNDLE_GITHUB__COM "xxxxx:x-oauth-basic"
 set -xU REACT_EDITOR code
 #alias cat="bat"
-alias diff="diff-so-fancy"
+type -q diff-so-fancy; and alias diff="diff-so-fancy"
 alias emacs="emacs -nw"
 function markdown
     clear
     tdx $argv
     clear
 end
-# Set JAVA_HOME
-#
-# Exec JAVA_HOME=(/usr/libexec/java_home)
-#
-set -gx JAVA_HOME "/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home/"
-set -gx CPPFLAGS "-I//opt/homebrew/opt/openjdk/include"
-set -gx PATH //opt/homebrew/opt/openjdk/bin $PATH
-set -gx PATH $HOME/bin $PATH
-# set -x JAVA_HOME (/usr/libexec/java_home)
-test -d $JAVA_HOME ; and set -gx PATH $JAVA_HOME/bin $PATH
-set -x ANDROID_HOME $HOME/Library/Android/sdk
-set -x ANDROID_SDK_ROOT $HOME/Library/Android/sdk
-set -gx PATH $HOME/Library/Android/sdk/tools $PATH
-set -gx PATH $HOME/Library/Android/sdk/emulator $PATH
-set -gx PATH /opt/local/bin $PATH
-set -gx PATH /usr/local/spark/bin $PATH
-set -gx PATH //opt/homebrew/bin $PATH
-set -gx PATH $HOME/.cargo/bin $PATH
-#set -gx PATH $HOME/snowsql-1.3.2-darwin_x86_64/ $PATH
-set -gx PATH $HOME/.emacs.d/bin $PATH
-set -gx PATH $HOME/.config/emacs/bin $PATH
-set -gx PATH $HOME/localbin $PATH
-set -gx PATH $HOME/bin $PATH
-set -gx PATH $HOME/.duckdb/cli/latest $PATH
-# fish_add_path (npm get prefix -g)
-# set -gx PATH $HOME/.nvm/versions/node/v18.14.2/bin/node $PATH # Only here to sync to Emacs with "doom sync"
-set -g fish_user_paths "/usr/local/opt/mysql-client/bin" $fish_user_paths
+if test (uname) = Darwin
+    set -gx JAVA_HOME /Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home
+    set -gx CPPFLAGS -I/opt/homebrew/opt/openjdk/include
+    set -gx ANDROID_HOME $HOME/Library/Android/sdk
+    set -gx ANDROID_SDK_ROOT $ANDROID_HOME
+    fish_add_path -g /opt/homebrew/bin /opt/local/bin /opt/homebrew/opt/openjdk/bin /usr/local/opt/mysql-client/bin $ANDROID_HOME/tools $ANDROID_HOME/emulator
+else if test -x /usr/lib/jvm/default-jdk/bin/java
+    set -gx JAVA_HOME /usr/lib/jvm/default-jdk
+end
+if set -q JAVA_HOME
+    fish_add_path -g $JAVA_HOME/bin
+end
+fish_add_path -g $HOME/bin $HOME/localbin $HOME/.local/bin $HOME/.config/emacs/bin $HOME/.emacs.d/bin $HOME/.cargo/bin $HOME/.duckdb/cli/latest /usr/local/spark/bin
+fish_add_path -g $HOME/.pyenv/bin $HOME/.tfenv/bin
 
 # Terragrunt >= 0.58 defaults to OpenTofu when both are installed; force Terraform.
 set -gx TG_TF_PATH terraform
 
-# aws-vault (ByteNess fork): store secrets in the macOS "aws-vault" keychain
-# and require Touch ID (biometrics) on every credential access (exec/login/list/remove).
-set -gx AWS_VAULT_BACKEND keychain
-set -gx AWS_VAULT_BIOMETRICS true
+if test (uname) = Darwin
+    # aws-vault (ByteNess fork): store secrets in the macOS "aws-vault" keychain
+    # and require Touch ID (biometrics) on every credential access (exec/login/list/remove).
+    set -gx AWS_VAULT_BACKEND keychain
+    set -gx AWS_VAULT_BIOMETRICS true
 
-# 1Password CLI: use desktop app integration even when the terminal can't read
-# 1Password's group container (macOS blocks ad-hoc signed apps like this Emacs build).
-set -gx OP_BIOMETRIC_UNLOCK_ENABLED true
+    # 1Password CLI: use desktop app integration even when the terminal can't read
+    # 1Password's group container (macOS blocks ad-hoc signed apps like this Emacs build).
+    set -gx OP_BIOMETRIC_UNLOCK_ENABLED true
+
+end
 
 set -gx FZF_DEFAULT_COMMAND rg --files --follow --hidden
 alias glog="git log --graph --pretty=format:'%Cred%h%Creset %an: %s - %Creset %C(yellow)%d%Creset %Cgreen(%cr)%Creset' --abbrev-commit --date=relative"
@@ -61,8 +51,8 @@ alias sw="git checkout"
 alias p="git pull -r"
 alias timestamp="date -r"
 alias minictl="minikube kubectl --"
-alias ls="eza"
-alias cd="z"
+type -q eza; and alias ls="eza"
+type -q zoxide; and alias cd="z"
 alias csv="vd"
 alias 1password="op"
 alias coffeecrab="caffeinate -d -- tarts crab"
@@ -146,7 +136,7 @@ end
 # alias docker="podman"
 # alias docker-compose="podman-compose"
 [ -f /usr/local/share/autojump/autojump.fish ]; and source /usr/local/share/autojump/autojump.fish
-alias ctags=(brew --prefix)/bin/ctags
+type -q brew; and alias ctags=(brew --prefix)/bin/ctags
 alias console-ops-container="kubectl get pods | grep -i console-ops | awk '{print $1}'"
 function console-ops-container-exec
    set consoleContainer (kubectl get pods | grep -i console-ops | awk '{print $1}')
@@ -202,7 +192,6 @@ function gitp --argument-names 'remote_name'
 end
 complete -c gitp -f -a "(git remote -v)"
 abbr r source ~/.config/fish/config.fish
-starship init fish | source
 function revert --argument-names 'file_source'
   git checkout HEAD -- $file_source
 end
@@ -218,20 +207,20 @@ function create_new_space_follow_focus
                    set index (yabai -m query --displays --display | jq '.spaces[-1]') && \
                    yabai -m space --focus "$index"
 end
-#Fundle plugins
-fundle plugin 'FabioAntunes/fish-nvm'
-fundle plugin 'edc/bass'
-fundle plugin 'brgmnn/fish-docker-compose'
-fundle init
-
-#Startup Commands
-fzf --fish | source
-if type -q wally-cli
-    wally-cli completion fish | source
+if status is-interactive
+    if type -q fundle
+        fundle plugin 'FabioAntunes/fish-nvm'
+        fundle plugin 'edc/bass'
+        fundle plugin 'brgmnn/fish-docker-compose'
+        fundle init
+    end
+    type -q starship; and starship init fish | source
+    type -q fzf; and fzf --fish | source
+    type -q wally-cli; and wally-cli completion fish | source
 end
-zoxide init fish | source
+type -q zoxide; and zoxide init fish | source
 
-hidutil property --set '{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000064,"HIDKeyboardModifierMappingDst":0x700000035}]}' &> /dev/null
+type -q hidutil; and hidutil property --set '{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":0x700000064,"HIDKeyboardModifierMappingDst":0x700000035}]}' &> /dev/null
 
 export FZF_DEFAULT_OPTS='--color=fg:-1,fg+:#d0d0d0,bg:-1,bg+:#262626
     --color=hl:#5f87af,hl+:#5fd7ff,info:#afaf87,marker:#87ff00
