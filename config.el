@@ -40,16 +40,18 @@
 ;      ";" #'evil-forward-char)
 (after! lsp-ui
   (setq lsp-ui-sideline-diagnostic-max-lines 10))
-(setenv "PATH" (concat (getenv "PATH") "/Users/alexl/.nvm/versions/node/v18.14.2/bin/node"))
-(setq exec-path (append exec-path '("/Users/alexl/.nvm/versions/node/v18.14.2/bin/node")))
+;; Let mise resolve project tools or the global defaults, including Prettier.
+(let ((shims (expand-file-name "~/.local/share/mise/shims")))
+  (when (file-directory-p shims)
+    (add-to-list 'exec-path shims)
+    (unless (member shims (split-string (getenv "PATH") path-separator))
+      (setenv "PATH" (concat shims path-separator (getenv "PATH"))))))
 (setq exec-path (append exec-path '("/Users/alexl/go/bin")))
 
 ;; LSP Configs
 (setq lsp-semantic-tokens-enable t)
 (setq lsp-semantic-tokens-honor-refresh-requests t)
 (setq lsp-enable-links t)
-;; (setenv "PATH" (concat (getenv "PATH") "/Users/alexl/.nvm/versions/node/v18.14.2/bin/typescript-language-server"))
-;; (setq exec-path (append exec-path '("/Users/alexl/.nvm/versions/node/v18.14.2/bin/typescript-language-server")))
 
 ;; accept completion from copilot and fallback to company
 ;; (use-package! copilot

@@ -22,19 +22,84 @@
 ------------------
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
-hl.monitor({
-    output   = "eDP-1",
-    mode     = "1920x1200@60",
-    position = "0x0",
-    scale    = 1,
-})
+-- Run this same file with standalone Lua so slow IIO reads stay off the compositor thread.
+local function duo_orientation(x, y, z)
+    -- Ignore rapid motion, flat screens and ambiguous diagonal tilts.
+    local gravity = x*x + y*y + z*z
+    if gravity < 7.5^2 or gravity > 12^2 then return end
+    if math.abs(x) > math.max(6, math.abs(y) * 1.4) then return x > 0 and 1 or 3 end
+    if math.abs(y) > math.max(6, math.abs(x) * 1.4) then return y < 0 and 0 or 2 end
+end
 
-hl.monitor({
-    output   = "eDP-2",
-    mode     = "1920x1200@60",
-    position = "0x1200",
-    scale    = 1,
-})
+if not hl and arg[1] == "--duo-rotate" then
+    local function number(path)
+        local file = io.open(path)
+        if not file then return end
+        local value = file:read("*n")
+        file:close()
+        return value
+    end
+
+    local session = os.getenv("XDG_RUNTIME_DIR") .. "/hypr/" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
+    local pid = number(session .. "/hyprland.lock")
+    local sensor, previous, applied
+    while pid and number("/proc/" .. pid .. "/stat") == pid do
+        if not sensor then
+            local paths = io.popen("printf '%s\\n' /sys/bus/iio/devices/iio:device*/in_accel_scale")
+            sensor = paths:read("*l"):match("^(.*)/in_accel_scale$")
+            paths:close()
+        end
+        local scale = number(sensor .. "/in_accel_scale")
+        local x = number(sensor .. "/in_accel_x_raw")
+        local y = number(sensor .. "/in_accel_y_raw")
+        local z = number(sensor .. "/in_accel_z_raw")
+        if scale and x and y and z then
+            local rotation = duo_orientation(x * scale, y * scale, z * scale)
+            if rotation and rotation == previous and rotation ~= applied then
+                local cmd = ("hyprctl repl 'return duo_rotate(%d)'"):format(rotation)
+                local reply = io.popen(cmd)
+                if reply:read("*l") == "true" then applied = rotation end
+                reply:close()
+            end
+            previous = rotation
+            os.execute("sleep 0.4")
+        else
+            sensor, previous = nil, nil
+            os.execute("sleep 3")
+        end
+    end
+    return
+end
+
+-- Panel positions follow the physical hinge, including in book mode.
+local duo_positions = {
+    [0] = { "0x0",    "0x1200" },
+    [1] = { "1200x0", "0x0" },
+    [2] = { "0x1200", "0x0" },
+    [3] = { "0x0",    "1200x0" },
+}
+local duo_touch = { "elan9008:00-04f3:4445", "elan9009:00-04f3:4446" }
+
+function duo_rotate(rotation)
+    for i, position in ipairs(duo_positions[rotation]) do
+        local output = "eDP-" .. i
+        hl.monitor({
+            output = output, mode = "1920x1200@60", scale = 1,
+            position = position, transform = rotation,
+        })
+        for _, suffix in ipairs({ "", "-stylus" }) do
+            hl.device({ name = duo_touch[i] .. suffix, output = output, transform = rotation })
+        end
+    end
+    return true
+end
+-- Keep the current orientation across config reloads.
+local panel = hl.get_monitor("eDP-1")
+duo_rotate(panel and panel.transform or 0)
+
+function start_duo_rotation()
+    hl.exec_cmd([=[flock -n -F "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/duo-rotate.lock" lua "$HOME/.config/hypr/hyprland.lua" --duo-rotate]=])
+end
 
 ---------------------
 ---- MY PROGRAMS ----
@@ -51,6 +116,8 @@ local menu        = "~/.config/rofi/launchers/type-2/launcher.sh || pkill rofi"
 
 hl.on("hyprland.start", function ()
     hl.exec_cmd("pipewire")
+    start_duo_rotation()
+    hl.exec_cmd("qs -n -d -c void")
 end)
 -------------------
 
@@ -288,34 +355,83 @@ hl.window_rule({
     border_size = 0,
 })
 
--- Span the two stacked panels with the focused Emacs frame.
+-- Hyprland reports the unrotated mode size even in portrait.
+local function panel_rect(name)
+    local m = hl.get_monitor(name)
+    if not m or m.scale ~= 1 then return end
+    local w, h = m.width, m.height
+    if m.transform % 2 == 1 then w, h = h, w end
+    return { x = m.x, y = m.y, w = w, h = h }
+end
+
+local function duo_bounds()
+    local a, b = panel_rect("eDP-1"), panel_rect("eDP-2")
+    if not a or not b then return end
+    local x, y = math.min(a.x, b.x), math.min(a.y, b.y)
+    if a.y == b.y and a.h == b.h and (a.x + a.w == b.x or b.x + b.w == a.x) then
+        return { x = x, y = y, w = a.w + b.w, h = a.h }
+    end
+    if a.x == b.x and a.w == b.w and (a.y + a.h == b.y or b.y + b.h == a.y) then
+        return { x = x, y = y, w = a.w, h = a.h + b.h }
+    end
+end
+
+local function is_spanning(win)
+    for _, tag in ipairs(win.tags) do
+        if tag == "emacs-span" then return true end
+    end
+    return false
+end
+
+local function fit_emacs(win, rect)
+    local target = "address:" .. win.address
+    hl.dispatch(hl.dsp.window.resize({ window = target, x = rect.w, y = rect.h, relative = false }))
+    hl.dispatch(hl.dsp.window.move({ window = target, x = rect.x, y = rect.y, relative = false }))
+end
+
 function toggle_emacs_span()
     local win = hl.get_active_window()
     if not win or win.class:lower() ~= "emacs" then return end
-
-    local top = hl.get_monitor("eDP-1")
-    local bottom = hl.get_monitor("eDP-2")
-    if not top or not bottom or top.x ~= bottom.x or top.width ~= bottom.width
-        or top.scale ~= 1 or bottom.scale ~= 1 or top.y + top.height ~= bottom.y then
-        return
-    end
-
-    local width, height = top.width, top.height + bottom.height
     local window = hl.dsp.window
-    if win.fullscreen ~= 0 then
-        hl.dispatch(window.fullscreen({ action = "unset" }))
-    end
-    if win.floating and win.size.x == width and win.size.y == height then
+    if is_spanning(win) then
         hl.dispatch(window.tag({ tag = "-emacs-span" }))
-        hl.dispatch(window.float({ action = "toggle" }))
+        if win.floating then hl.dispatch(window.float({ action = "toggle" })) end
         return
+    end
+    local rect = duo_bounds()
+    if not rect then return end
+    -- Clear both fullscreen modes on the two visible workspaces, including Emacs.
+    for i = 1, 2 do
+        local ws = hl.get_monitor("eDP-" .. i).active_workspace
+        local covering = ws and ws.fullscreen_window
+        if covering and covering.fullscreen ~= 0 then
+            hl.dispatch(window.fullscreen({
+                window = "address:" .. covering.address,
+                mode = covering.fullscreen == 1 and "maximized" or "fullscreen",
+                action = "unset",
+            }))
+        end
     end
     if not win.floating then hl.dispatch(window.float({ action = "toggle" })) end
     hl.dispatch(window.tag({ tag = "+emacs-span" }))
-    hl.dispatch(window.resize({ x = width, y = height, relative = false }))
-    hl.dispatch(window.move({ x = top.x, y = top.y, relative = false }))
+    fit_emacs(win, rect)
 end
+
+hl.on("monitor.layout_changed", function()
+    local rect = duo_bounds()
+    if not rect then return end
+    for _, win in ipairs(hl.get_windows()) do
+        if win.floating and is_spanning(win) then fit_emacs(win, rect) end
+    end
+end)
 hl.bind(mainMod .. " + CTRL + F", toggle_emacs_span)
+local emacs_span_key = hl.bind("CTRL + SHIFT + F", toggle_emacs_span)
+local function update_emacs_span_key()
+    local win = hl.get_active_window()
+    emacs_span_key:set_enabled(win ~= nil and win.class:lower() == "emacs")
+end
+hl.on("window.active", update_emacs_span_key)
+update_emacs_span_key()
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + SHIFT + J", hl.dsp.layout("togglesplit"))    -- dwindle only

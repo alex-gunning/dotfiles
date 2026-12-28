@@ -1,12 +1,3 @@
-#!/usr/local/bin/fish
+#!/usr/bin/env fish
 
-echo "Installing Node..."
-
-if type -q nvm
-  echo "Already installed NodeJS" 
-else
-  omf install nvm
-end
-
-nvm install --lts
-
+mise use --global node@lts && mise use --global npm:prettier@latest

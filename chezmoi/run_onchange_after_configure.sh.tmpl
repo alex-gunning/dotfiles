@@ -151,9 +151,10 @@ if command -v git >/dev/null 2>&1; then
   printSuccess "Git status global alias set."
 fi
 
-# Node version pin, as in the original script (manual step under nvm).
-{{- if eq .chezmoi.os "darwin" }}
-printNeutral "Please run 'nvm install v18.14.2 && nvm alias default v18.14.2' to set the global NodeJS version."
-{{- else if eq (index .chezmoi.osRelease "id") "void" }}
-printNeutral "Node: run 'nvm install v18.14.2 && nvm alias default v18.14.2' (or use the xbps nodejs fallback)."
-{{- end }}
+if command -v mise >/dev/null 2>&1; then
+  if mise use --global node@lts && mise use --global npm:prettier@latest; then
+    printSuccess "Configured Node.js LTS and Prettier with mise."
+  else
+    printWarn "Could not configure Node.js and Prettier with mise."
+  fi
+fi

@@ -332,8 +332,7 @@ printSuccess "Rectangle installed"
 yes | brew install --cask shottr 2>/dev/null
 printSuccess "Shottr installed"
 
-yes | brew install nvm 2>/dev/null
-printSuccess "Nvm installed"
+command -v mise >/dev/null 2>&1 || brew install mise
 
 yes | brew install maccy 2>/dev/null
 printSuccess "Maccy installed"
@@ -438,13 +437,7 @@ mvn \
         -Dartifact=com.microsoft.java:com.microsoft.java.debug.plugin:0.53.1 1> /dev/null
 printSuccess "Java debug plugin saved to .m2 cache."
 
-NODE_APPROPRIATE_VERSION="v18.14.2"
-
-printNeutral "Please run 'nvm install $NODE_APPROPRIATE_VERSION && nvm alias default $NODE_APPROPRIATE_VERSION' to set the global NodeJS version."
-# nvm install --lts 1> /dev/null
-# nvm install $NODE_APPROPRIATE_VERSION 1> /dev/null
-# nvm alias default $NODE_APPROPRIATE_VERSION 1> /dev/null
-# printSuccess "Set default nodejs version to $NODE_APPROPRIATE_VERSION and installed latest LTS in Fish"
+mise use --global node@lts && mise use --global npm:prettier@latest
 
 git config --global alias.st status
 printSuccess "Git status global alias set."

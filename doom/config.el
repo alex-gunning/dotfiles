@@ -291,7 +291,7 @@ Compose/edit buffers are left out.")
 
 (require 'slack-org-link)
 ;; Setup splashscreen
-(setq fancy-splash-image "~/splash.svg")
+(setq fancy-splash-image (expand-file-name "doom-void.svg" doom-user-dir))
 
 (when (modulep! :editor evil)
   (load! "vim-overrides.el"))
@@ -311,21 +311,12 @@ Compose/edit buffers are left out.")
 ;      ";" #'evil-forward-char)
 (after! lsp-ui
   (setq lsp-ui-sideline-diagnostic-max-lines 10))
-;; Put nvm's default Node (and its global prettier, used by apheleia) on PATH.
-(let* ((versions-dir (expand-file-name "~/.nvm/versions/node/"))
-       (alias-file (expand-file-name "~/.nvm/alias/default"))
-       (default (when (file-readable-p alias-file)
-                  (string-trim (with-temp-buffer
-                                 (insert-file-contents alias-file)
-                                 (buffer-string)))))
-       (installed (when (file-directory-p versions-dir)
-                    (sort (directory-files versions-dir nil "^v")
-                          (lambda (a b) (version< (substring a 1) (substring b 1))))))
-       (version (if (member default installed) default (car (last installed))))
-       (node-bin (when version (expand-file-name (concat version "/bin") versions-dir))))
-  (when (and node-bin (file-directory-p node-bin))
-    (add-to-list 'exec-path node-bin)
-    (setenv "PATH" (concat node-bin path-separator (getenv "PATH")))))
+;; Let mise resolve project tools or the global defaults, including Prettier.
+(let ((shims (expand-file-name "~/.local/share/mise/shims")))
+  (when (file-directory-p shims)
+    (add-to-list 'exec-path shims)
+    (unless (member shims (split-string (getenv "PATH") path-separator))
+      (setenv "PATH" (concat shims path-separator (getenv "PATH"))))))
 (setq exec-path (append exec-path '("/Users/alexander.gunning@mambu.com/go/bin")))
 
 ;; LSP Configs
@@ -334,8 +325,6 @@ Compose/edit buffers are left out.")
 (setq lsp-enable-links t)
 
 ;; (use-package eldoc-box)
-;; (setenv "PATH" (concat (getenv "PATH") "/Users/alexl/.nvm/versions/node/v18.14.2/bin/typescript-language-server"))
-;; (setq exec-path (append exec-path '("/Users/alexl/.nvm/versions/node/v18.14.2/bin/typescript-language-server")))
 
 ;; accept completion from copilot and fallback to company
 ;; (use-package! copilot

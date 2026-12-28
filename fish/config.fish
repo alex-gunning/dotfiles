@@ -207,9 +207,13 @@ function create_new_space_follow_focus
                    set index (yabai -m query --displays --display | jq '.spaces[-1]') && \
                    yabai -m space --focus "$index"
 end
+if type -q mise
+    fish_add_path --path --prepend ~/.local/share/mise/shims
+    status is-interactive; and mise activate fish | source
+end
+
 if status is-interactive
     if type -q fundle
-        fundle plugin 'FabioAntunes/fish-nvm'
         fundle plugin 'edc/bass'
         fundle plugin 'brgmnn/fish-docker-compose'
         fundle init

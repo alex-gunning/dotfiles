@@ -141,13 +141,6 @@ ensure_cask "Shottr" shottr
 ensure_cask "Maccy" maccy
 ensure_cask "Brave Browser" brave-browser
 ensure_cask "DBeaver" dbeaver-community
-if brew list --versions nvm >/dev/null 2>&1; then
-  printNeutral "Nvm already installed. Skipping."
-elif brew install nvm; then
-  printSuccess "Nvm installed"
-else
-  printWarn "Failed to install nvm"; note_failed nvm
-fi
 printNeutral "Xnip will need to be installed through the app store."
 
 {{- else if and (eq .chezmoi.os "linux") (eq (index .chezmoi.osRelease "id") "void") }}
@@ -272,17 +265,6 @@ fi
 echo "Installing linux alternatives to the macOS apps..."
 ensure_xbps_first brave-browser "Brave Browser" brave-browser brave
 ensure_xbps dbeaver dbeaver "DBeaver"
-if [ ! -d "$HOME/.nvm" ]; then
-  printNeutral "Installing nvm (upstream installer; no Void package)..."
-  if curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash; then
-    printSuccess "Nvm installed"
-  else
-    printWarn "nvm installer failed (falling back to xbps nodejs)"; note_failed nvm
-    sudo xbps-install -y nodejs || true
-  fi
-else
-  printNeutral "Nvm already installed. Skipping."
-fi
 printNeutral "Skipping macOS-only apps on Void: Rectangle, Shottr, Maccy, Xnip, tarts, tdx."
 
 {{- else }}
