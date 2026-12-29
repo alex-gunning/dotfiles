@@ -156,14 +156,19 @@
 
 ;; Persp pushes new buffers onto the front. Reverse a copy for left-to-right navigation.
 (defun my/workspace-tab-buffers ()
-  (reverse (seq-filter (lambda (b) (and (buffer-live-p b) (doom-real-buffer-p b)))
-                       (doom-buffer-list))))
+  "Return open files in the current workspace in tab order."
+  (reverse
+   (seq-filter (lambda (b)
+                 (and (buffer-live-p b)
+                      (buffer-file-name b)
+                      (doom-real-buffer-p b)))
+               (doom-buffer-list))))
 
 (defun my/step-workspace-tab (step)
   (let* ((tabs (my/workspace-tab-buffers))
          (index (cl-position (current-buffer) tabs)))
     (if (null tabs)
-        (message "No buffers in this workspace")
+        (message "No open files in this workspace")
       (switch-to-buffer
        (nth (mod (+ (or index (if (> step 0) -1 0)) step) (length tabs)) tabs))
       (my/show-buffer-echo))))

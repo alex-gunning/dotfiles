@@ -33,8 +33,16 @@
 (add-to-list 'auto-mode-alist '("\\.kt\\'" . kotlin-mode))
 (require 'dockerfile-mode)
 (setq confirm-kill-emacs nil)
+
+;; Custom Keys - Void
 (keymap-global-set "C-s" #'save-buffer)
 (keymap-global-set "s-s" #'save-buffer)
+(keymap-global-set "s-/" #'comment-line)
+(keymap-global-set "C-/" #'comment-line)
+(keymap-global-set "C-," #'evil-goto-definition)
+
+;; Terminal
+(setenv "NO_COLOR" nil) ;; Force allow-colours.
 
 ;; Forge Config
 (setq auth-sources '("~/.authinfo"))
@@ -119,7 +127,25 @@ Compose/edit buffers are left out.")
 ;;(setq lsp-java-java-path "/Library/Java/JavaVirtualMachines/openjdk.jdk/Contents/Home/bin/java")
 
 ;; Agent-shell
-;; 
+;;
+(setq agent-shell-inhibit-system-sleep nil)
+(setq agent-shell-busy-submit-default-function #'agent-shell-busy-submit-steer)
+(setq agent-shell-busy-submit-override-function #'agent-shell-busy-submit-queue)
+
+(use-package! colorful-mode
+  :hook (prog-mode . colorful-mode)
+  :custom
+  (colorful-use-indicator t)
+  (colorful-indicator-string "● "))
+
+(use-package! comet-trail
+  ;; :hook (prog-mode . comet-trail-mode)
+  :custom
+  (comet-trail-face nil)
+  (comet-trail-speed 0.14)
+  (comet-trail-minimum-distance 3))
+
+(load! "typing-caret")
 
 (defun grab-s3-bucket (url)
   (interactive "URL for Amazon s3 bucket: ")

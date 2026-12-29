@@ -15,6 +15,10 @@
 (package! acp)
 (package! agent-shell)
 
+
+(package! colorful-mode)
+(package! comet-trail)
+
 ;; COPILOT SETUP
 (package! copilot
   :recipe (:host github :repo "copilot-emacs/copilot.el" :files ("*.el")))
