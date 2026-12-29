@@ -5,6 +5,7 @@ import QtQuick
 
 Singleton {
   id: root
+
   readonly property string localDateTime: {
     Qt.formatDateTime(clock.date, "ddd MMM d HH:mm");
   }
