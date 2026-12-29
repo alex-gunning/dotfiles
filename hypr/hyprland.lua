@@ -115,6 +115,8 @@ local menu        = "~/.config/rofi/launchers/type-2/launcher.sh || pkill rofi"
 ---- AUTOSTART ----
 
 hl.on("hyprland.start", function ()
+    -- Connect the login keyring to Hyprland's D-Bus session.
+    hl.exec_cmd("dbus-update-activation-environment DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR && gnome-keyring-daemon --start --components=secrets")
     hl.exec_cmd("pipewire")
     start_duo_rotation()
     hl.exec_cmd("qs -n -d -c void")
