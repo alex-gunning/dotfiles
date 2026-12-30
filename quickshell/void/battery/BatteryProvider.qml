@@ -6,6 +6,7 @@ Scope {
   readonly property bool available: battery.ready && battery.isPresent
   readonly property int percent: available ? Math.round(battery.percentage * 100) : -1
   readonly property bool charging: available && battery.state === UPowerDeviceState.Charging
+  readonly property bool discharging: available && battery.state === UPowerDeviceState.Discharging
   readonly property string status: {
     if (!available) return "Unavailable"
     switch (battery.state) {

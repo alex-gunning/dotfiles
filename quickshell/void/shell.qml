@@ -5,6 +5,10 @@ import Quickshell.Hyprland
 // Components
 import qs.bar
 import qs.battery
+import qs.bluetooth
+import qs.display
+import qs.sound
+import qs.wifi
 import qs.time
 import qs.workspace
 
@@ -23,10 +27,6 @@ ShellRoot {
         Hyprland.refreshToplevels();
     }
   }
-  readonly property color surfaceColor: "white"
-  readonly property color edgeColor: "#d9d9de"
-  readonly property color inkColor: "#1d1d1f"
-  readonly property color mutedColor: "#636366"
 
   SystemBar {
     screen: root.output
@@ -58,15 +58,11 @@ ShellRoot {
       ClockWidget {
         anchors.verticalCenter: parent.verticalCenter
       }
-      BatteryWidget {
-        anchors.verticalCenter: parent.verticalCenter
-
-        output: root.output
-        surfaceColor: root.surfaceColor
-        edgeColor: root.edgeColor
-        inkColor: root.inkColor
-        mutedColor: root.mutedColor
-      }
+      BatteryWidget { anchors.verticalCenter: parent.verticalCenter }
+      WifiWidget { anchors.verticalCenter: parent.verticalCenter }
+      BluetoothWidget { anchors.verticalCenter: parent.verticalCenter }
+      SoundWidget { anchors.verticalCenter: parent.verticalCenter }
+      DisplayWidget { anchors.verticalCenter: parent.verticalCenter }
 
     }
   }

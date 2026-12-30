@@ -232,3 +232,12 @@ export FZF_DEFAULT_OPTS='--color=fg:-1,fg+:#d0d0d0,bg:-1,bg+:#262626
     --color=border:#262626,label:#aeaeae,query:#d9d9d9
     --preview-window="border-rounded" --prompt=">" --marker=">"
     --separator="-" --scrollbar="│"'
+
+# Start the desktop after a local login on tty1. Keep the other consoles free.
+if status is-login; and status is-interactive; and test (tty) = /dev/tty1
+    if test -z "$WAYLAND_DISPLAY"; and test -z "$DISPLAY"; and test -z "$SSH_CONNECTION"
+        if command -q start-hyprland; and command -q dbus-run-session
+            exec dbus-run-session -- start-hyprland
+        end
+    end
+end

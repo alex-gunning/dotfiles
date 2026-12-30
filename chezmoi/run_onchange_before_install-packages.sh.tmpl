@@ -229,6 +229,18 @@ ensure_xbps_first emacs "Emacs" emacs-pgtk emacs-gtk3 emacs
 ensure_xbps_present font-jetbrains-mono "JetBrains Mono"
 ensure_xbps_present qt6-declarative-tools "QML language server"
 ensure_xbps upower upower "UPower"
+ensure_xbps iw iw "Wi-Fi link status (iw)"
+ensure_xbps start-hyprland hyprland "Hyprland"
+ensure_xbps hyprlock hyprlock "Hyprlock"
+ensure_xbps dbus-run-session dbus "D-Bus session"
+ensure_xbps qs quickshell "Quickshell"
+ensure_xbps nmcli NetworkManager "NetworkManager"
+ensure_xbps wpa_cli wpa_supplicant "Wi-Fi authentication"
+ensure_xbps bluetoothctl bluez "Bluetooth"
+ensure_xbps pipewire pipewire "PipeWire"
+ensure_xbps wireplumber wireplumber "WirePlumber"
+ensure_xbps_present libspa-bluetooth "PipeWire Bluetooth audio"
+ensure_xbps_present python3-dbus-fast "Bluetooth pairing for Quickshell"
 
 # Not in Void repos - upstream installers, as on macOS where applicable.
 if ! command -v pyenv >/dev/null 2>&1; then
