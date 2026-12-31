@@ -1,9 +1,10 @@
 import QtQuick
+import qs
 
 Item {
   id: meter
   required property int percent
-  property color tint: "white"
+  property color tint: Colors.icon
   implicitWidth: 35
   implicitHeight: 12
 

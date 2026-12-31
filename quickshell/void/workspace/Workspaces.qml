@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
+import qs
 import QtQuick.Layouts
 
 RowLayout {
@@ -22,7 +23,7 @@ RowLayout {
       implicitHeight: 22
       radius: 6
 
-      color: isActive ? "#1d3631" : (ws ? "#0f211f" : "transparent")
+      color: isActive ? Colors.selected : (ws ? Colors.surface : "transparent")
 
       Behavior on color {
         ColorAnimation {
@@ -34,7 +35,7 @@ RowLayout {
         id: label
         anchors.centerIn: parent
         text: wsButton.index + 1
-        color: wsButton.isActive ? "#3dd1b0" : (wsButton.ws ? "#f5e2c5" : "#5a4d3e")
+        color: wsButton.isActive ? Colors.accent : (wsButton.ws ? Colors.foreground : Colors.muted)
 
         font {
           pixelSize: 14

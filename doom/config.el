@@ -361,26 +361,26 @@ Compose/edit buffers are left out.")
 ;;               ("C-TAB" . 'copilot-accept-completion-by-word)
 ;;               ("C-<tab>" . 'copilot-accept-completion-by-word)
 ;;               ("C-M-]" . 'copilot-next-completion)))
-;; Typescript
-;; (define-derived-mode typescriptreact-mode web-mode "TypescriptReact"
-;;   "A major mode for tsx.")
+;; TypeScript and TSX
+(defun m/typescript-eglot-contact (&optional _interactive)
+  ;; Prefer workspace TypeScript. mise installs its fallback separately from the server.
+  (let* ((dir (and (executable-find "mise")
+                   (car (ignore-errors (process-lines "mise" "where" "npm:typescript")))))
+         (fallback (and dir (expand-file-name "node_modules/typescript/lib/tsserver.js" dir))))
+    (append '("typescript-language-server" "--stdio")
+            (when (and fallback (file-readable-p fallback))
+              `(:initializationOptions (:tsserver (:fallbackPath ,fallback)))))))
 
-;; (use-package typescript-mode
-;;   :mode (("\\.ts\\'" . typescript-mode)
-;;          ("\\.tsx\\'" . typescriptreact-mode)))
+(after! eglot
+  (add-to-list 'eglot-server-programs
+               '(((typescript-mode :language-id "typescript")
+                  (typescript-ts-mode :language-id "typescript")
+                  (tsx-ts-mode :language-id "typescriptreact"))
+                 . m/typescript-eglot-contact)))
 
-;; (use-package eglot
-;;   :ensure t
-;;   :defer 3
-;;   :hook
-;;   ((js-mode
-;;     typescript-mode
-;;     typescriptreact-mode) . eglot-ensure)
-;;   :config
-;;   (cl-pushnew '((js-mode typescript-mode typescriptreact-mode) . ("typescript-language-server" "--stdio"))
-;;               eglot-server-programs
-;;               :test #'equal))
-;;
+(dolist (hook '(typescript-mode-hook typescript-ts-mode-hook tsx-ts-mode-hook))
+  (add-hook hook #'eglot-ensure))
+
 ;; (use package envrc
 ;;      :ensure t
 ;;      :init

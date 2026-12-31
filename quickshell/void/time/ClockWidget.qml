@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.time
 import Quickshell
 
@@ -7,7 +8,7 @@ Text {
 
   text: hover.hovered ? TimeProvider.utcDateTime : TimeProvider.localDateTime
   font.pixelSize: 15
-  color: "white"
+  color: Colors.accent
   font.family: "JetBrains Mono"
   anchors.verticalCenter: parent.verticalCenter
 

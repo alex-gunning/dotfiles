@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell.Bluetooth
 import qs.bar
 
@@ -19,6 +20,8 @@ StatusIcon {
   }
 
   Canvas {
+    readonly property color iconTint: Colors.icon
+    onIconTintChanged: requestPaint()
     anchors.centerIn: parent
     width: 16
     height: 20
@@ -26,7 +29,7 @@ StatusIcon {
     onPaint: {
       const ctx = getContext("2d")
       ctx.reset()
-      ctx.strokeStyle = "white"
+      ctx.strokeStyle = iconTint
       ctx.lineWidth = 1.8
       ctx.lineCap = ctx.lineJoin = "round"
       ctx.beginPath()

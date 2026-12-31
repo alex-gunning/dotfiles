@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Controls.Basic
 
 Column {
@@ -23,7 +24,7 @@ Column {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       text: root.title
-      color: "#1d1d1f"
+      color: Colors.foreground
       font.pixelSize: 15
       font.bold: true
     }
@@ -39,7 +40,7 @@ Column {
     width: parent.width
     text: root.message
     textFormat: Text.PlainText
-    color: "#636366"
+    color: Colors.secondary
     font.pixelSize: 13
     wrapMode: Text.Wrap
   }
@@ -58,15 +59,18 @@ Column {
     visible: root.selecting && !!root.prompt
     width: parent.width
     height: 36
+    placeholderTextColor: Colors.muted
+    selectionColor: Colors.accent
+    selectedTextColor: Colors.background
     placeholderText: root.prompt
     echoMode: root.secret ? TextInput.Password : TextInput.Normal
     inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-    color: "#1d1d1f"
+    color: Colors.foreground
     font.pixelSize: 13
     leftPadding: 10
     background: Rectangle {
-      color: "#f6f7f8"
-      border.color: field.activeFocus ? "#148575" : "#d9d9de"
+      color: Colors.background
+      border.color: field.activeFocus ? Colors.accent : Colors.outline
       radius: 7
     }
     onVisibleChanged: {

@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import QtQuick.Controls.Basic
 
 Button {
@@ -14,9 +15,9 @@ Button {
 
   background: Rectangle {
     radius: 8
-    color: action.down ? "#cce9e3" : action.hovered && action.enabled ? "#e5f4f1"
-           : action.highlightedRow ? "#edf8f5" : action.compact ? "#f1f2f4" : "transparent"
-    border.color: action.visualFocus ? "#148575" : "transparent"
+    color: action.down ? Colors.pressed : action.hovered && action.enabled ? Colors.hover
+           : action.highlightedRow ? Colors.selected : action.compact ? Colors.control : "transparent"
+    border.color: action.visualFocus ? Colors.accent : "transparent"
   }
   contentItem: Column {
     id: labels
@@ -30,7 +31,7 @@ Button {
       font.bold: action.highlightedRow || action.compact
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: action.highlightedRow ? "#086c57" : action.enabled ? "#1d1d1f" : "#76767b"
+      color: action.highlightedRow ? Colors.accent : action.enabled ? Colors.foreground : Colors.muted
     }
     Text {
       visible: !!action.subtitle
@@ -39,7 +40,7 @@ Button {
       textFormat: Text.PlainText
       font.pixelSize: 12
       elide: Text.ElideRight
-      color: "#636366"
+      color: Colors.secondary
     }
   }
 }

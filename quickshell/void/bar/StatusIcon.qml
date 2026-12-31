@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import Quickshell
 import Quickshell.Wayland
 
@@ -62,8 +63,8 @@ Item {
         width: 320
         height: body.implicitHeight + 28
         radius: 12
-        color: "white"
-        border.color: "#d9d9de"
+        color: Colors.surface
+        border.color: Colors.outline
 
         Loader {
           id: body
@@ -90,8 +91,8 @@ Item {
       anchors.fill: parent
       anchors.topMargin: 4
       radius: 12
-      color: "white"
-      border.color: "#d9d9de"
+      color: Colors.surface
+      border.color: Colors.outline
 
       Column {
         id: content
@@ -103,7 +104,7 @@ Item {
           width: parent.width
           text: root.heading
           textFormat: Text.PlainText
-          color: "#1d1d1f"
+          color: Colors.foreground
           font.pixelSize: 15
           font.bold: true
           wrapMode: Text.Wrap
@@ -117,7 +118,7 @@ Item {
           width: parent.width
           text: root.details
           textFormat: Text.PlainText
-          color: "#636366"
+          color: Colors.secondary
           font.pixelSize: 13
           wrapMode: Text.Wrap
         }

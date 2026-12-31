@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import QtQuick.Controls.Basic
 import Quickshell.Services.Pipewire
 import qs.bar
@@ -49,7 +50,9 @@ StatusIcon {
       width: controls.width
       enabled: !!root.audio
       Accessible.name: "Output volume"
-      palette.highlight: "#148575"
+      palette.highlight: Colors.accent
+      palette.mid: Colors.outline
+      palette.button: Colors.foreground
       value: root.audio?.volume ?? 0
       onMoved: if (root.audio) root.audio.volume = value
     }
@@ -64,6 +67,8 @@ StatusIcon {
   }
 
   Canvas {
+    readonly property color iconTint: Colors.icon
+    onIconTintChanged: requestPaint()
     anchors.centerIn: parent
     width: 20
     height: 18
@@ -75,7 +80,7 @@ StatusIcon {
     onPaint: {
       const ctx = getContext("2d")
       ctx.reset()
-      ctx.fillStyle = ctx.strokeStyle = "white"
+      ctx.fillStyle = ctx.strokeStyle = iconTint
       ctx.lineWidth = 1.8
       ctx.lineCap = "round"
       ctx.beginPath()

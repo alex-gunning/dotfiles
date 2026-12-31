@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import qs.bar
 
 StatusIcon {
@@ -12,6 +13,8 @@ StatusIcon {
   menu: WifiMenu { wifi: provider }
 
   Canvas {
+    readonly property color iconTint: Colors.icon
+    onIconTintChanged: requestPaint()
     anchors.centerIn: parent
     width: 20
     height: 18
@@ -25,7 +28,7 @@ StatusIcon {
       ctx.reset()
       ctx.lineWidth = 2.2
       ctx.lineCap = "round"
-      ctx.strokeStyle = ctx.fillStyle = "white"
+      ctx.strokeStyle = ctx.fillStyle = iconTint
       for (let i = 1; i <= 3; i++) {
         ctx.globalAlpha = i <= strength ? 1 : 0.32
         ctx.beginPath()

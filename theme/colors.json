@@ -1,0 +1,16 @@
+{
+  "accent": "#FFC87F",
+  "icon": "#FFFFFF",
+  "inactiveBorder": "#505050",
+  "shadow": "#1A1A1A",
+  "background": "#191512",
+  "surface": "#261F19",
+  "control": "#352A21",
+  "selected": "#49321E",
+  "hover": "#513922",
+  "pressed": "#604127",
+  "outline": "#765638",
+  "foreground": "#F5E2C5",
+  "secondary": "#CFB79D",
+  "muted": "#AB9279"
+}

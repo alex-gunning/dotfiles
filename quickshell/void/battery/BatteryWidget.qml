@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs
 import qs.bar
 
 StatusIcon {
@@ -15,7 +16,7 @@ StatusIcon {
     return lines.join("\n")
   }
   accessory: BatteryMeter {
-    tint: "#1d1d1f"
+    tint: Colors.foreground
     percent: power.percent
   }
 
@@ -40,7 +41,7 @@ StatusIcon {
       text: "ϟ"
       font.bold: true
       font.pixelSize: 16
-      color: "white"
+      color: Colors.icon
     }
     BatteryMeter {
       anchors.verticalCenter: parent.verticalCenter

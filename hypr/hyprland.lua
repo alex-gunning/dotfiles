@@ -168,6 +168,18 @@ hl.env("XDG_DATA_DIRS", "/home/aardvark/.local/share/flatpak/exports/share:/var/
 ---- LOOK AND FEEL ----
 -----------------------
 
+-- Read the shared #RRGGBB palette once per reload. Keep the desktop usable
+-- if jq is unavailable or the palette is being edited during startup.
+local colors = { accent = "ffc87f", inactiveBorder = "505050", shadow = "1a1a1a" }
+local palette = io.popen([[jq -r 'to_entries[] | "\(.key) \(.value)"' "${XDG_CONFIG_HOME:-$HOME/.config}/theme/colors.json"]])
+if palette then
+    for line in palette:lines() do
+        local key, hex = line:match("^(%w+) #(%x%x%x%x%x%x)$")
+        if hex then colors[key] = hex end
+    end
+    palette:close()
+end
+
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
     general = {
@@ -177,8 +189,8 @@ hl.config({
         border_size = 2,
 
         col = {
-            active_border   = { colors = {"rgba(33ccffee)", "rgba(00ff99ee)"}, angle = 45 },
-            inactive_border = "rgba(595959aa)",
+            active_border   = "rgb(" .. colors.accent .. ")",
+            inactive_border = "rgb(" .. colors.inactiveBorder .. ")",
         },
 
         -- Set to true to enable resizing windows by clicking and dragging on borders and gaps
@@ -191,7 +203,7 @@ hl.config({
     },
 
     decoration = {
-        rounding       = 10,
+        rounding       = 12,
         rounding_power = 2,
 
         -- Change transparency of focused and unfocused windows
@@ -202,7 +214,7 @@ hl.config({
             enabled      = true,
             range        = 4,
             render_power = 3,
-            color        = 0xee1a1a1a,
+            color        = tonumber("ee" .. colors.shadow, 16),
         },
 
         blur = {

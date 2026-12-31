@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs
 import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Io
@@ -85,20 +86,22 @@ StatusIcon {
       Text {
         text: row.label
         font.pixelSize: 13
-        color: "#1d1d1f"
+        color: Colors.foreground
       }
       Text {
         anchors.right: parent.right
         text: Math.round(slider.value) + "%"
         font.pixelSize: 13
-        color: "#636366"
+        color: Colors.secondary
       }
     }
     Slider {
       id: slider
       width: row.width
       Accessible.name: row.label
-      palette.highlight: "#148575"
+      palette.highlight: Colors.accent
+      palette.mid: Colors.outline
+      palette.button: Colors.foreground
       from: row.minimum
       to: row.maximum
       stepSize: 1
@@ -114,7 +117,7 @@ StatusIcon {
       text: "Brightness"
       font.pixelSize: 15
       font.bold: true
-      color: "#1d1d1f"
+      color: Colors.foreground
     }
     Repeater {
       model: root.panels
@@ -127,7 +130,7 @@ StatusIcon {
         onChanged: percent => root.adjust(modelData, [percent])
       }
     }
-    Rectangle { width: parent.width; height: 1; color: "#e5e5ea" }
+    Rectangle { width: parent.width; height: 1; color: Colors.outline }
     Item {
       width: parent.width
       height: 30
@@ -136,7 +139,7 @@ StatusIcon {
         text: "Color · All displays"
         font.pixelSize: 15
         font.bold: true
-        color: "#1d1d1f"
+        color: Colors.foreground
       }
       MenuAction {
         anchors.right: parent.right
@@ -165,19 +168,21 @@ StatusIcon {
       visible: !!text
       text: root.error || (!root.colors ? "Another screen shader is active." : "")
       wrapMode: Text.Wrap
-      color: "#636366"
+      color: Colors.secondary
       font.pixelSize: 13
     }
   }
 
   Canvas {
+    readonly property color iconTint: Colors.icon
+    onIconTintChanged: requestPaint()
     anchors.centerIn: parent
     width: 20
     height: 18
     onPaint: {
       const ctx = getContext("2d")
       ctx.reset()
-      ctx.strokeStyle = ctx.fillStyle = "white"
+      ctx.strokeStyle = ctx.fillStyle = iconTint
       ctx.lineWidth = 1.6
       ctx.lineCap = "round"
       ctx.beginPath()
